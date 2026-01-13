@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Editing Hub — Chat & Shorts</title>
+
+  <!-- Tailwind CDN (quick) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase (compat libs for simplicity) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+  <style>
+    /* small custom overrides */
+    .scrollbar-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 8px; }
+    .glass { background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); backdrop-filter: blur(6px); }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-slate-900 via-slate-900/90 to-gray-800 text-slate-100 antialiased">
+
+  <!-- Container -->
+  <div class="min-h-screen max-w-6xl mx-auto p-6">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-4">
+        <div class="h-12 w-12 rounded-lg bg-gradient-to-br from-indigo-500 to-pink-500 flex items-center justify-center text-lg font-extrabold shadow-xl">EH</div>
+        <div>
+          <h1 class="text-2xl md:text-3xl font-extrabold">Editing Hub</h1>
+          <p class="text-sm text-slate-300/80">Request edits • Chat privately • Watch shorts • Showcase</p>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-3">
+        <a href="#request" class="px-3 py-2 rounded-md hover:bg-slate-800">Request</a>
+        <a href="#chat" class="px-3 py-2 rounded-md hover:bg-slate-800">Chat</a>
+        <a href="#shorts" class="px-3 py-2 rounded-md hover:bg-slate-800">Shorts</a>
+        <a href="#showcase" class="px-3 py-2 rounded-md hover:bg-slate-800">Showcase</a>
+        <a href="https://github.com/yourusername" target="_blank" rel="noreferrer" class="px-3 py-2 rounded-md bg-indigo-600 text-white">GitHub</a>
+      </nav>
+    </header>
+
+    <!-- Hero -->
+    <section class="rounded-2xl glass p-6 mb-6 shadow-lg">
+      <div class="md:flex items-center gap-6">
+        <div class="flex-1">
+          <h2 class="text-3xl md:text-4xl font-extrabold">Pro edits — fast turnaround</h2>
+          <p class="mt-2 text-slate-300/85 max-w-2xl">Request an edit, chat with the editor privately (no phone/email exposed), watch their latest shorts, and browse the showcase — all on one page.</p>
+          <div class="mt-4 flex gap-3">
+            <a href="#request" class="inline-block px-5 py-3 bg-white text-slate-900 rounded-lg font-semibold shadow">Request an Edit</a>
+            <a href="#chat" class="inline-block px-5 py-3 border border-slate-700 rounded-lg">Chat with Admin</a>
+          </div>
+        </div>
+        <div class="hidden md:block w-56">
+          <img src="https://images.unsplash.com/photo-1587620962725-abab7fe55159?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=7e7b2e2eeb9350b9f7b3f1398dc0b7be" alt="hero" class="rounded-xl shadow-2xl w-full h-full object-cover" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Main grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <!-- Left column: Request form + Showcase -->
+      <div class="lg:col-span-2 space-y-6">
+
+        <!-- Request Form -->
+        <section id="request" class="bg-slate-800/40 rounded-xl p-5 glass shadow-inner">
+          <h3 class="text-xl font-semibold mb-3">Request an Edit</h3>
+          <p class="text-sm text-slate-300/80 mb-4">Describe what you want — admin will contact you in chat. (No payments yet.)</p>
+          <form id="editForm" class="space-y-3">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input id="reqName" placeholder="Your name (optional)" class="p-2 rounded-md bg-slate-900 border border-slate-700" />
+              <input id="reqContact" placeholder="Nickname or contact (optional)" class="p-2 rounded-md bg-slate-900 border border-slate-700" />
+            </div>
+            <textarea id="reqDesc" placeholder="Describe the edit (timestamps / style / length / reference links)" class="w-full h-32 p-3 rounded-md bg-slate-900 border border-slate-700"></textarea>
+
+            <div class="flex items-center gap-3">
+              <input id="reqFile" type="file" class="text-sm text-slate-300" />
+              <button type="button" id="submitReq" class="ml-auto px-4 py-2 bg-indigo-600 rounded-md font-semibold">Send Request</button>
+            </div>
+
+            <p id="reqStatus" class="text-sm text-slate-300/70 mt-2"></p>
+          </form>
+        </section>
+
+        <!-- Showcase -->
+        <section id="showcase" class="bg-slate-800/30 rounded-xl p-5 glass shadow-inner">
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="text-xl font-semibold">Showcase — selected edits</h3>
+              <p class="text-sm text-slate-300/80">Curated edits from the channel. Replace with your own list if you prefer.</p>
+            </div>
+            <button id="refreshShowcase" class="px-3 py-1 bg-slate-700 rounded-md text-sm">Refresh</button>
+          </div>
+
+          <div id="showcaseGrid" class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- populated by JS -->
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right column: Chat + Shorts -->
+      <aside class="space-y-6">
+
+        <!-- Chat -->
+        <section id="chat" class="bg-slate-800/40 rounded-xl p-4 glass shadow-inner">
+          <div class="flex items-center gap-3 mb-3">
+            <div class="h-9 w-9 rounded-full bg-indigo-500 flex items-center justify-center font-semibold">A</div>
+            <div>
+              <div class="text-sm text-slate-300/80">You are</div>
+              <div id="displayUsername" class="font-semibold">Guest1234</div>
+            </div>
+            <button id="setNameBtn" class="ml-auto text-xs px-2 py-1 bg-slate-700 rounded">Change</button>
+          </div>
+
+          <div id="chatWindow" class="bg-slate-900/30 rounded-md p-3 h-72 overflow-auto scrollbar-thin">
+            <!-- messages inserted here -->
+            <div id="chatEmpty" class="text-sm text-slate-400">No messages yet — say hi 👋</div>
+          </div>
+
+          <div class="mt-3 flex gap-2">
+            <input id="chatInput" placeholder="Type a message..." class="flex-1 p-2 rounded-md bg-slate-900 border border-slate-700" />
+            <button id="chatSend" class="px-4 py-2 bg-indigo-600 rounded-md">Send</button>
+          </div>
+        </section>
+
+        <!-- Shorts (randomized) -->
+        <section class="bg-slate-800/30 rounded-xl p-4 glass shadow-inner">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-semibold">YouTube Shorts</h3>
+              <p class="text-sm text-slate-300/80">Random picks from the channel (auto-shuffled).</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="shuffleShorts" class="px-3 py-1 bg-slate-700 rounded-md text-sm">Shuffle</button>
+              <button id="loadMoreShorts" class="px-3 py-1 bg-slate-700 rounded-md text-sm">Load</button>
+            </div>
+          </div>
+
+          <div id="shortsFeed" class="mt-4 space-y-3 max-h-72 overflow-auto scrollbar-thin">
+            <!-- short cards here -->
+            <div class="text-sm text-slate-400">Shorts will appear here when API key & channel id are configured.</div>
+          </div>
+        </section>
+
+      </aside>
+    </div>
+
+    <!-- Footer / credits -->
+    <footer class="mt-8 text-center text-slate-400">
+      <div>© <span id="currentYear"></span> Editing Hub — Built for your friend</div>
+      <div class="mt-2 text-xs">Replace the placeholder keys (Firebase & YouTube) in the script below before publishing.</div>
+    </footer>
+  </div>
+
+  <!-- Modal player -->
+  <div id="videoModal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
+    <div class="w-full max-w-3xl bg-slate-900 rounded-lg overflow-hidden">
+      <div class="flex justify-end p-2">
+        <button id="closeModal" class="px-3 py-1 rounded-md bg-slate-700">Close</button>
+      </div>
+      <div id="playerContainer" class="relative pb-[56.25%]">
+        <!-- iframe inserted here -->
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ------------------------------------
+  CONFIG — REPLACE THESE VALUES
+-------------------------------------*/
+const FIREBASE_CONFIG = {
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_FIREBASE_PROJECT.firebaseapp.com",
+  databaseURL: "https://YOUR_FIREBASE_PROJECT.firebaseio.com",
+  projectId: "YOUR_FIREBASE_PROJECT",
+  storageBucket: "YOUR_FIREBASE_PROJECT.appspot.com",
+  messagingSenderId: "SENDER_ID",
+  appId: "APP_ID"
+};
+
+const YOUTUBE_API_KEY = "YOUR_YOUTUBE_API_KEY";      // ← replace with your API key
+const YOUTUBE_CHANNEL_ID = "YOUR_CHANNEL_ID";       // ← replace with the channel ID (not username)
+/* ------------------------------------ */
+
+document.getElementById('currentYear').innerText = new Date().getFullYear();
+
+/* ---------------------------
+  Helpers
+----------------------------*/
+function el(tag, attrs = {}, children = []) {
+  const e = document.createElement(tag);
+  for (const k in attrs) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k === 'html') e.innerHTML = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  (Array.isArray(children) ? children : [children]).forEach(ch => ch ? e.appendChild(typeof ch === 'string' ? document.createTextNode(ch) : ch) : null);
+  return e;
+}
+
+function shuffleArray(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---------------------------
+  Chat — Firebase Realtime DB
+----------------------------*/
+let username = localStorage.getItem('eh_username') || ('Guest' + Math.floor(Math.random()*9000+1000));
+document.getElementById('displayUsername').innerText = username;
+
+document.getElementById('setNameBtn').addEventListener('click', ()=>{
+  const name = prompt('Set a display name (optional):', username);
+  if (name) {
+    username = name.trim().slice(0,30);
+    localStorage.setItem('eh_username', username);
+    document.getElementById('displayUsername').innerText = username;
+  }
+});
+
+// Initialize Firebase
+try {
+  firebase.initializeApp(FIREBASE_CONFIG);
+} catch (err) {
+  console.warn('Firebase init failed — replace config:', err);
+}
+
+const db = firebase.database ? firebase.database() : null;
+const messagesRef = db ? db.ref('editinghub/messages') : null;
+
+function appendMessage(msg) {
+  const container = document.getElementById('chatWindow');
+  const empty = document.getElementById('chatEmpty');
+  if (empty) empty.remove();
+
+  const wrapper = el('div', { class: msg.username === username ? 'text-right mb-3' : 'text-left mb-3' });
+  const bubble = el('div', { class: (msg.username === username ? 'inline-block px-3 py-2 rounded-lg bg-indigo-600 text-white' : 'inline-block px-3 py-2 rounded-lg bg-slate-700 text-slate-100') });
+  bubble.innerHTML = `<div class="text-xs opacity-80">${escapeHtml(msg.username)}</div>
+                      <div class="mt-1">${escapeHtml(msg.text)}</div>
+                      <div class="text-[10px] opacity-60 mt-1">${new Date(msg.ts).toLocaleString()}</div>`;
+  wrapper.appendChild(bubble);
+  container.appendChild(wrapper);
+  container.scrollTop = container.scrollHeight;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (m)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+if (messagesRef) {
+  // listen for new messages
+  messagesRef.limitToLast(200).on('child_added', snap => {
+    const msg = snap.val();
+    appendMessage(msg);
+  });
+} else {
+  // if firebase missing, show disabled message
+  document.getElementById('chatWindow').innerHTML = '<div class="text-sm text-slate-400">Chat unavailable — configure Firebase.</div>';
+}
+
+// send message
+document.getElementById('chatSend').addEventListener('click', () => {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const payload = { username, text, ts: Date.now() };
+  if (messagesRef) {
+    messagesRef.push(payload);
+  } else {
+    // local-only fallback
+    appendMessage(payload);
+  }
+  input.value = '';
+});
+
+/* ---------------------------
+  Request Form (local storage)
+----------------------------*/
+document.getElementById('submitReq').addEventListener('click', async () => {
+  const name = document.getElementById('reqName').value.trim() || username;
+  const contact = document.getElementById('reqContact').value.trim() || '';
+  const desc = document.getElementById('reqDesc').value.trim();
+  const file = document.getElementById('reqFile').files[0];
+
+  if (!desc) {
+    document.getElementById('reqStatus').innerText = 'Please describe the edit before submitting.';
+    return;
+  }
+  document.getElementById('reqStatus').innerText = 'Saving request locally...';
+
+  // simple local store (you can replace this with API call to Supabase later)
+  const req = { id: 'r_' + Date.now(), name, contact, desc, created: Date.now() };
+  const existing = JSON.parse(localStorage.getItem('eh_requests') || '[]');
+  existing.unshift(req);
+  localStorage.setItem('eh_requests', JSON.stringify(existing));
+  document.getElementById('reqStatus').innerText = 'Request saved locally. Admin will see it if you share the ID. (Use Supabase or backend to store permanently)';
+  // clear form after short delay
+  setTimeout(()=>{
+    document.getElementById('reqDesc').value = '';
+    document.getElementById('reqFile').value = '';
+  }, 600);
+});
+
+/* ---------------------------
+  YouTube Shorts — fetch uploads and display random picks
+----------------------------*/
+const shortsFeed = document.getElementById('shortsFeed');
+const showcaseGrid = document.getElementById('showcaseGrid');
+
+async function fetchUploadsPlaylist(channelId, apiKey) {
+  // get channel contentDetails (uploads playlist)
+  const url = `https://www.googleapis.com/youtube/v3/channels?part=contentDetails&id=${channelId}&key=${apiKey}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Channel fetch failed: ' + res.status);
+  const json = await res.json();
+  const uploads = json.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  return uploads;
+}
+
+async function fetchPlaylistItems(playlistId, apiKey, maxResults=50) {
+  const url = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${playlistId}&maxResults=${maxResults}&key=${apiKey}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Playlist items fetch failed: ' + res.status);
+  const json = await res.json();
+  return json.items || [];
+}
+
+async function loadShortsAndShowcase() {
+  if (!YOUTUBE_API_KEY || !YOUTUBE_CHANNEL_ID || YOUTUBE_API_KEY.includes('YOUR') || YOUTUBE_CHANNEL_ID.includes('YOUR')) {
+    shortsFeed.innerHTML = '<div class="text-sm text-slate-400">YouTube API key or Channel ID not configured — configure YOUTUBE_API_KEY and YOUTUBE_CHANNEL_ID in the HTML.</div>';
+    // optionally populate showcase with placeholders
+    showcaseGrid.innerHTML = placeholderShowcase();
+    return;
+  }
+
+  try {
+    shortsFeed.innerHTML = '<div class="text-sm text-slate-400">Loading shorts…</div>';
+    const uploadsPlaylist = await fetchUploadsPlaylist(YOUTUBE_CHANNEL_ID, YOUTUBE_API_KEY);
+    if (!uploadsPlaylist) throw new Error('Uploads playlist not found');
+    const items = await fetchPlaylistItems(uploadsPlaylist, YOUTUBE_API_KEY, 50);
+
+    // map to simpler objects (videoId, title, thumb)
+    const videos = items.map(it => ({
+      videoId: it.snippet.resourceId?.videoId || it.snippet.videoOwnerChannelId || null,
+      title: it.snippet.title,
+      thumb: it.snippet.thumbnails?.high?.url || it.snippet.thumbnails?.default?.url,
+      published: it.snippet.publishedAt
+    })).filter(v => v.videoId);
+
+    if (videos.length === 0) {
+      shortsFeed.innerHTML = '<div class="text-sm text-slate-400">No uploads found on this channel.</div>';
+      showcaseGrid.innerHTML = placeholderShowcase();
+      return;
+    }
+
+    // shuffle and show N items
+    shuffleArray(videos);
+    const shortCount = Math.min(8, videos.length);
+    renderShorts(videos.slice(0, shortCount));
+    // For showcase, pick top 6 (or first ones)
+    renderShowcase(videos.slice(0, Math.min(6, videos.length)));
+  } catch (err) {
+    console.error(err);
+    shortsFeed.innerHTML = '<div class="text-sm text-slate-400">Failed to load shorts. Check API key / channel ID in the script.</div>';
+    showcaseGrid.innerHTML = placeholderShowcase();
+  }
+}
+
+function renderShorts(videos) {
+  shortsFeed.innerHTML = '';
+  videos.forEach(v => {
+    const card = el('div', { class: 'flex items-center gap-3 p-2 rounded-md bg-slate-900/40' });
+    const thumbWrap = el('div', { class: 'w-32 flex-shrink-0 relative rounded overflow-hidden' });
+    const img = el('img', { src: v.thumb, class: 'w-full h-20 object-cover' });
+    thumbWrap.appendChild(img);
+    const meta = el('div', { class: 'flex-1' });
+    const t = el('div', { class: 'font-semibold text-sm' }, v.title);
+    const btn = el('button', { class: 'mt-2 inline-block px-3 py-1 text-xs rounded bg-indigo-600' }, 'Play');
+    btn.addEventListener('click', ()=> openPlayer(v.videoId));
+    meta.appendChild(t); meta.appendChild(btn);
+    card.appendChild(thumbWrap); card.appendChild(meta);
+    shortsFeed.appendChild(card);
+  });
+}
+
+function renderShowcase(videos) {
+  showcaseGrid.innerHTML = '';
+  videos.forEach(v => {
+    const card = el('div', { class: 'bg-slate-900/30 p-3 rounded-md' });
+    const wrap = el('div', { class: 'relative pb-[56.25%] overflow-hidden rounded-md' });
+    const iframe = el('iframe', { src: `https://www.youtube.com/embed/${v.videoId}`, frameborder: '0', allowfullscreen: 'true', class: 'absolute inset-0 w-full h-full' });
+    wrap.appendChild(iframe);
+    const title = el('div', { class: 'mt-3 font-semibold text-sm' }, v.title);
+    card.appendChild(wrap); card.appendChild(title);
+    showcaseGrid.appendChild(card);
+  });
+}
+
+function placeholderShowcase() {
+  // small HTML fallback
+  return `<div class="col-span-1 p-3 bg-slate-900/30 rounded-md">
+    <div class="relative pb-[56.25%] overflow-hidden rounded-md">
+      <iframe src="https://www.youtube.com/embed/VIDEO_ID_1" frameborder="0" allowfullscreen class="absolute inset-0 w-full h-full"></iframe>
+    </div>
+    <div class="mt-2 font-semibold">Sample Edit 1</div>
+  </div>
+  <div class="col-span-1 p-3 bg-slate-900/30 rounded-md">
+    <div class="relative pb-[56.25%] overflow-hidden rounded-md">
+      <iframe src="https://www.youtube.com/embed/VIDEO_ID_2" frameborder="0" allowfullscreen class="absolute inset-0 w-full h-full"></iframe>
+    </div>
+    <div class="mt-2 font-semibold">Sample Edit 2</div>
+  </div>`;
+}
+
+/* ---------------------------
+  Player modal
+----------------------------*/
+function openPlayer(videoId) {
+  const modal = document.getElementById('videoModal');
+  const container = document.getElementById('playerContainer');
+  container.innerHTML = `<iframe src="https://www.youtube.com/embed/${videoId}?autoplay=1" frameborder="0" allow="autoplay; encrypted-media" class="absolute inset-0 w-full h-full"></iframe>`;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+document.getElementById('closeModal').addEventListener('click', ()=> {
+  const modal = document.getElementById('videoModal');
+  document.getElementById('playerContainer').innerHTML = '';
+  modal.classList.remove('flex');
+  modal.classList.add('hidden');
+});
+
+/* ---------------------------
+  Buttons
+----------------------------*/
+document.getElementById('shuffleShorts').addEventListener('click', ()=> loadShortsAndShowcase());
+document.getElementById('loadMoreShorts').a
